@@ -1,0 +1,63 @@
+# ---------------------------------------------------------------------------
+# Build output and dependencies
+# ---------------------------------------------------------------------------
+target/
+node_modules/
+dist/
+src-tauri/gen/
+
+# ---------------------------------------------------------------------------
+# Local runtime data: never commit databases, tokens or logs
+# ---------------------------------------------------------------------------
+*.db
+*.db-wal
+*.db-shm
+*.db-journal
+admin-token.txt
+*.log
+last-error.log
+
+# ---------------------------------------------------------------------------
+# Secrets, local env overrides, credentials
+# ---------------------------------------------------------------------------
+.env
+.env.*
+*.local.*
+cookies.txt
+credentials.json
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+id_rsa*
+*.crt
+*.cer
+
+# ---------------------------------------------------------------------------
+# Personal network configuration (Clash / proxy / nginx) must never be tracked.
+# Keep the repo free of subscription URLs, node names and proxy credentials.
+# ---------------------------------------------------------------------------
+config.yaml
+Merge.yaml
+clash-verge.yaml
+verge.yaml
+profiles/
+nginx.conf
+nginx.conf.*
+*.nginx.conf
+*.mihomo.yaml
+
+# ---------------------------------------------------------------------------
+# Agent workspace and internal plans
+# ---------------------------------------------------------------------------
+.opencode/
+
+# ---------------------------------------------------------------------------
+# Editors / OS
+# ---------------------------------------------------------------------------
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store

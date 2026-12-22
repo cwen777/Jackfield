@@ -1,0 +1,23 @@
+[package]
+name = "relay-cli"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+authors.workspace = true
+description.workspace = true
+
+[[bin]]
+name = "relay"
+path = "src/main.rs"
+
+[dependencies]
+clap.workspace = true
+relay-core = { path = "../relay-core" }
+relay-http = { path = "../relay-http" }
+tokio = { workspace = true, features = ["macros", "net", "rt-multi-thread", "signal", "time"] }
+tokio-util.workspace = true
+
+[lints]
+workspace = true

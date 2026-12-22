@@ -67,6 +67,21 @@ src-tauri (relay-desktop, Tray+WebView) ─► crates/relay-http (axum 路由/�
 
 所有命令建议在 Git Bash（或任意 POSIX shell）中执行。
 
+## 下载与安装（Windows x64）
+
+不想自行编译时，可从 [GitHub Releases](https://github.com/cwen777/Jackfield/releases/latest) 下载便携版：
+
+1. 下载 `Jackfield-0.1.0-windows-x64.zip`（可选用同名 `.sha256` 校验完整性）。
+2. 解压到任意目录，双击 `Jackfield.exe` 运行，无需安装。发行包内只有 `Jackfield.exe` 与说明文档，
+   **不含任何配置或用户数据**。
+3. 首次运行会在本地创建数据目录 `%APPDATA%\local.relay.desktop\relay`，数据库、管理令牌与全部设置
+   都在此目录下按需生成，仅保存在本机；删除该目录即可重置。
+
+注意：
+
+- 桌面外壳依赖 **WebView2 Runtime**（Windows 11 通常自带，Windows 10 若缺失请先安装）。
+- 该二进制**未签名**，首次运行时 Windows SmartScreen 可能提示"未知发布者"，选择"仍要运行"即可。
+
 ## 构建与运行
 
 ### 无头 CLI

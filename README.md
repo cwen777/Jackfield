@@ -123,6 +123,242 @@ cargo run -p relay-mock -- --port 18403 --script path/to/script.json
 把 Provider 的 `base_url` 设为 `http://127.0.0.1:18403/v1` 即可联调。脚本格式与完整管理流程见
 `scripts/ui_acceptance.md`。
 
+## 首次配置 / 使用指南
+
+> 本节只描述在界面或命令行里如何配置。仓库**不包含**任何真实密钥、订阅、代理、数据库或 nginx 配置；
+> 所有密钥、订阅与节点信息都由使用者在本机自行填入。
+
+### 1. 启动与登录
+
+**桌面版（推荐）**
+
+```bash
+cargo run -p relay-desktop
+```
+
+外壳启动不创建窗口，只在托盘常驻并内嵌启动服务；左键托盘图标或菜单「打开面板」打开管理界面，
+关闭窗口即隐藏到托盘（服务继续运行）。
+
+| 项 | 默认值 |
+|---|---|
+| 数据目录 | `%APPDATA%\local.relay.desktop\relay`（`RELAY_DATA_DIR` 可覆盖） |
+| 管理令牌文件 | `%APPDATA%\local.relay.desktop\relay\admin-token.txt` |
+| 管理界面地址 | `http://127.0.0.1:8402` |
+
+登录页可点「从本机读取」自动填入本机令牌（通过 IPC 读取上表文件），也可以手动打开 `admin-token.txt`
+并粘贴其中的令牌。
+
+**无头 CLI**
+
+```bash
+cargo run -p relay-cli -- serve --data-dir <DIR> --bind 127.0.0.1:8402
+```
+
+`--data-dir` 必填，`--bind` 省略时使用设置中的 `server.bind`。首次启动会自动生成 64 位 hex 管理令牌写入
+`<DIR>/admin-token.txt`；stdout 只打印监听地址与令牌文件路径，**不打印令牌本身**。把 `admin-token.txt`
+内容粘贴到登录页即可（无头模式下没有「从本机读取」按钮，桌面版才有）。
+
+### 2. 配置供应商（Provider）
+
+管理界面 → **供应商** → **新建**。
+
+| 字段 | 说明 |
+|---|---|
+| 名称 | 供应商标识，会参与模型限定名 `<provider>/<public_name>`，建议用简短英文 |
+| Base URL | OpenAI 兼容上游地址，通常以 `/v1` 结尾，例如 `https://api.example.com/v1` |
+| API Key | 上游密钥。一个 Provider 可添加多个 Key，按 `round_robin` / `weighted` / `failover` 策略调度 |
+| 超时 / 重试 / 并发上限 | 单请求超时、最大重试次数、该 Provider 的并发许可上限 |
+| 出网方式 | `direct`（默认直连，忽略环境变量与系统代理）/ `clash`（见第 7 节）/ `manual`（显式代理 URL） |
+
+保存后可点「测试连接」验证上游可达，或用「发现模型」拉取上游模型列表并批量导入。
+
+凭据以 AES-256-GCM 密封，主密钥存放在 Windows Credential Manager；管理接口与日志只返回脱敏 hint
+（如 `sk-…abcd`），**任何接口都不会回显明文上游 Key**。Basic 认证的代理密码同样只写不读。
+
+### 3. 模型目录
+
+「发现模型」导入或手动「新建」模型条目。每个条目映射到**单一** Provider。
+
+| 字段 | 说明 |
+|---|---|
+| `public_name` | 对外模型名，`/v1/models` 与限定名中使用的名字 |
+| `upstream_name` | 上游真实模型名，转发时写入请求体的 `model` |
+| `context_window` | 上下文窗口，留空按默认 **256k**；支持 `k`/`m` 单位与小数（`128k`、`256k`、`1.5m`） |
+| `max_output_tokens` | 最大输出 token 数，同样支持 `k`/`m` |
+| 输入模态 | 默认 `text` + `image` |
+| 输出模态 | 默认 `text` |
+| 能力 / 价格 | 可选元数据，仅用于展示与统计，不影响转发 |
+
+**同名模型跨供应商**时，用限定名精确访问：`<provider>/<public_name>`。裸名唯一时可直接用裸名。
+
+`GET /v1/models` 返回每个模型：
+
+- `id`：限定名 `<provider>/<public_name>`
+- `provider` / `public_name` / `context_window` / `max_output_tokens`
+- `input_modalities` / `output_modalities`，以及 `architecture.modality`（形如 `text+image->text`）
+- 兼容别名：`context_length`、`max_completion_tokens`、`top_provider.*`、`limit.*`，方便按 OpenAI / OpenRouter 风格读取上下文的客户端
+
+### 4. 分组
+
+「分组」→ 新建模型分组，勾选要纳入的模型（列表以 `provider/model` 展示）。虚拟密钥绑定分组后：
+
+```
+生效模型 = 分组模型 ∪ 附加白名单
+```
+
+未绑定分组时，虚拟密钥只能调用其附加白名单中的模型；两者都为空则该密钥调用任何模型都会返回 403。
+
+### 5. 虚拟密钥
+
+「虚拟密钥」→ 新建。
+
+| 字段 | 说明 |
+|---|---|
+| 名称 | 用途备注（如 `laptop-cli`） |
+| 过期时间 | 留空表示永不过期 |
+| 模型分组 | 可选，绑定后继承分组模型 |
+| 附加白名单 | 可选，在分组模型之外额外放行的模型 |
+
+- 创建成功后**一次性展示完整 `rk-...` 密钥**，请立即复制保存。
+- 列表中的「复制密钥」可随时取回完整密钥（本机 SQLite 保存明文，便于随时复制）。
+- 「刷新密钥」生成新 `rk-` 并**立即使旧密钥失效**；旧版本创建、缺少明文的密钥刷新一次即可获得新明文。
+- 列表展示**最近使用时间**与**实时并发数**，便于排查客户端是否真的在走网关。
+
+### 6. 客户端接入
+
+| 项 | 值 |
+|---|---|
+| Base URL | `http://127.0.0.1:8402/v1`（或你的反向代理地址，见第 8 节） |
+| API Key | 你的虚拟密钥 `rk-...` |
+| model | `<provider>/<public_name>`，或全局唯一的裸名 |
+
+curl：
+
+```bash
+# 列出当前密钥可见的模型
+curl -s http://127.0.0.1:8402/v1/models \
+  -H "Authorization: Bearer rk-你的虚拟密钥"
+
+# 流式对话
+curl -s -N http://127.0.0.1:8402/v1/chat/completions \
+  -H "Authorization: Bearer rk-你的虚拟密钥" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "myprovider/gpt-4o-mini",
+    "stream": true,
+    "messages": [{"role": "user", "content": "你好"}]
+  }'
+```
+
+OpenAI SDK（Python）：
+
+```python
+from openai import OpenAI
+
+client = OpenAI(
+    base_url="http://127.0.0.1:8402/v1",
+    api_key="rk-你的虚拟密钥",
+)
+
+resp = client.chat.completions.create(
+    model="myprovider/gpt-4o-mini",
+    messages=[{"role": "user", "content": "你好"}],
+)
+print(resp.choices[0].message.content)
+```
+
+网关只改写请求体中的 `model`（映射为上游 `upstream_name`）与流式相关字段（`stream`、自动补
+`stream_options.include_usage`），其余字段**原样透传**给上游，因此供应商专有参数（`temperature`、
+`tools`、`response_format` 等）可以直接放在请求体里。
+
+### 7. 可选：Clash Verge 出站
+
+Provider 出网方式选 `clash` 时，Jackfield 读取本机 Clash Verge 配置目录
+（默认 `%APPDATA%\io.github.clash-verge-rev.clash-verge-rev`，可用 `RELAY_CLASH_CONFIG_DIR` 覆盖），
+检测 HTTP 监听 `relay-vpn-main`（默认 `127.0.0.1:17891`）与动态选择组 `relay-vpn`：
+
+- 监听健康且 `relay-vpn` 处于激活状态 → 经 `http://127.0.0.1:<port>` 出站；
+- 否则自动回退直连，不影响请求。
+
+若要在 Clash Verge 侧建立这个监听（**通用示例，组名请按自己订阅的策略组调整**）：
+
+```yaml
+# Clash Verge：配置 → 全局扩展脚本 / Merge，追加以下内容
+listeners:
+  - name: relay-vpn-main
+    type: http
+    port: 17891
+    listen: 127.0.0.1
+    proxy: "relay-vpn"          # 指向下面的选择组
+
+proxy-groups:
+  - name: relay-vpn
+    type: select
+    proxies:
+      - "你的订阅策略组名"       # ← 换成你自己的策略组名
+```
+
+`GET /api/network/clash` 只读取白名单配置键（监听、控制器、代理组当前节点），**不会读取或返回**订阅节点列表。
+请不要把真实订阅名、节点列表或 Clash 配置提交到仓库。
+
+### 8. 可选：对外暴露
+
+只在反向代理上放开 `/v1/`，`/api/*` 返回 404，relay 自身继续保持监听 `127.0.0.1:8402`：
+
+```nginx
+# 最小示例，按需调整 server_name / 证书
+location /v1/ {
+    proxy_pass              http://127.0.0.1:8402/v1/;
+    proxy_http_version      1.1;
+    proxy_set_header        Host $host;
+    proxy_set_header        Connection "";
+    proxy_buffering         off;   # SSE 必须关闭响应缓冲
+    proxy_request_buffering off;
+    proxy_read_timeout      600s;
+    proxy_send_timeout      600s;
+}
+
+location /api/ { return 404; }
+```
+
+明文 HTTP 只适合本机或可信内网；公网暴露请自行加上 HTTPS 或隧道。仓库不含任何实际 `nginx.conf`，
+上面的片段请放到你自己的服务器上，不要提交回来。
+
+### 9. 数据与重置
+
+| 文件（在数据目录下） | 内容 |
+|---|---|
+| `relay.db` | SQLite（WAL）：Provider、模型、分组、虚拟密钥、请求日志、用量与设置 |
+| `admin-token.txt` | 管理令牌；数据库中只保存其哈希 |
+| `models-dev-cache.json` | models.dev 元数据缓存（< 24h），可随时删除重建 |
+| `last-error.log` | 桌面外壳的启动/崩溃错误日志 |
+
+- **备份**：停止服务后整目录复制即可（WAL 模式下运行中复制可能不一致）。
+- **迁移**：把目录拷到新机，用 `RELAY_DATA_DIR`（桌面）或 `--data-dir`（CLI）指向它。
+- **换机后上游 Key 无法解封**：主密钥在 Windows Credential Manager，换机/重装系统后已密封的 Key 解不开，
+  需要重新录入；虚拟密钥与配置本身随 `relay.db` 保留。
+- **管理令牌丢失**：用设置页「轮换管理令牌」生成新令牌（旧令牌立即失效，新令牌会重写 `admin-token.txt`）。
+  若连管理面都进不去，只能删除数据目录下的 `relay.db` 重新开始（历史用量与配置会一并丢失）。
+
+### 10. 验证
+
+```bash
+# 质量门：fmt + clippy(-D warnings) + workspace 测试 + 前端 tsc/build
+bash scripts/check.sh
+
+# 端到端验收：临时目录内跑完整断言并自动清理
+bash scripts/e2e_acceptance.sh
+```
+
+快速手工检查：
+
+```bash
+curl -s http://127.0.0.1:8402/api/health
+curl -s http://127.0.0.1:8402/v1/models -H "Authorization: Bearer rk-你的虚拟密钥"
+```
+
+第一条应返回健康状态，第二条应只列出该虚拟密钥被授权的模型；在管理界面「日志」中应能看到刚才的请求记录。
+
 ## 配置
 
 | 环境变量 | 作用 |

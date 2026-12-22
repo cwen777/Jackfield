@@ -217,7 +217,7 @@ write_chat_body() {
 JSON
 }
 
-UPSTREAM_KEY="sk-e2e-upstream-SUPERSECRET-123456"
+UPSTREAM_KEY="sk-e2e-upstream-fixture-123456"
 
 # ---------------------------------------------------------------------------
 # Mock upstream script (7 actions consumed strictly in order):
@@ -226,7 +226,7 @@ UPSTREAM_KEY="sk-e2e-upstream-SUPERSECRET-123456"
 # ---------------------------------------------------------------------------
 cat > "$TMP_DIR/mock-script.json" <<'JSON'
 {
-  "expected_key": "sk-e2e-upstream-SUPERSECRET-123456",
+  "expected_key": "sk-e2e-upstream-fixture-123456",
   "actions": [
     {
       "action": "chat_non_stream",

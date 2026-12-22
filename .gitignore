@@ -14,6 +14,7 @@ src-tauri/gen/
 *.db-shm
 *.db-journal
 admin-token.txt
+models-dev-cache.json
 *.log
 last-error.log
 

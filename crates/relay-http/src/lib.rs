@@ -1,4 +1,4 @@
-//! HTTP layer for API Relay: axum 0.8 router, middleware, /v1 and /api handlers.
+//! HTTP layer for Jackfield: axum 0.8 router, middleware, /v1 and /api handlers.
 
 pub mod api;
 pub mod error;

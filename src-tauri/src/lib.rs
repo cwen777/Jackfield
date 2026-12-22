@@ -1,4 +1,4 @@
-//! Tauri desktop shell for API Relay: tray-only startup, on-demand dashboard
+//! Tauri desktop shell for Jackfield: tray-only startup, on-demand dashboard
 //! window, single-instance plugin and embedded relay HTTP server.
 
 mod commands;

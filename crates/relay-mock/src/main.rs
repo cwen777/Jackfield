@@ -4,12 +4,12 @@ use anyhow::Context;
 use clap::Parser;
 use relay_mock::{MockServer, Script};
 
-/// Scriptable mock upstream for API Relay.
+/// Scriptable mock upstream for Jackfield.
 #[derive(Debug, Parser)]
 #[command(
     name = "relay-mock",
     version,
-    about = "Scriptable mock upstream for API Relay"
+    about = "Scriptable mock upstream for Jackfield"
 )]
 struct Args {
     /// Port to bind on 127.0.0.1 (0 picks a free port).

@@ -1,4 +1,4 @@
-//! Pure Rust core for API Relay: config, domain, store, adapters, secrets, admin.
+//! Pure Rust core for Jackfield: config, domain, store, adapters, secrets, admin.
 
 pub mod adapter;
 pub mod admin;

@@ -1,4 +1,4 @@
-//! Scriptable mock upstream for API Relay tests and manual debugging.
+//! Scriptable mock upstream for Jackfield tests and manual debugging.
 //!
 //! Each incoming request pops the next [`Action`] from a FIFO queue. When the
 //! queue is empty the server answers with a fixed 200 chat completion.

@@ -13,9 +13,9 @@ use relay_http::state::HttpCfg;
 use relay_http::{build_router, serve};
 use tokio::net::TcpListener;
 
-/// API Relay headless server.
+/// Jackfield headless API relay server.
 #[derive(Debug, Parser)]
-#[command(name = "relay", version, about = "API Relay headless server")]
+#[command(name = "relay", version, about = "Jackfield headless API relay server")]
 struct Cli {
     #[command(subcommand)]
     command: Command,
